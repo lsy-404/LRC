@@ -53,6 +53,11 @@ def api_base() -> str:
     return base.rstrip("/")
 
 
+def auth_headers() -> dict[str, str]:
+    # 网关在 Cloudflare 后面，urllib 默认 UA 会被浏览器完整性检查拦截（1010）
+    return {"Authorization": f"Bearer {api_key()}", "User-Agent": "lrc-ingest"}
+
+
 def configured() -> bool:
     return bool(_env("LLM_API_KEY") and _env("LLM_API_BASE"))
 
@@ -68,7 +73,7 @@ def vision_model() -> str:
         return pinned
     if _vision_model is None:
         req = request.Request(f"{api_base()}/models",
-                              headers={"Authorization": f"Bearer {api_key()}"})
+                              headers=auth_headers())
         try:
             with request.urlopen(req, timeout=30) as resp:
                 ids = [m.get("id", "") for m in json.loads(resp.read().decode("utf-8")).get("data") or []]
@@ -127,10 +132,7 @@ def chat(
         payload["max_completion_tokens"] = max_tokens
     # 本管线的任务（OCR 转录/校对/分轨）都是机械转换，不需要深度推理（可用 LLM_REASONING_EFFORT 覆盖）
     payload["reasoning_effort"] = _env("LLM_REASONING_EFFORT", "low")
-    headers = {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {api_key()}",
-    }
+    headers = {"Content-Type": "application/json", **auth_headers()}
     data = json.dumps(payload).encode("utf-8")
 
     last_err: str = ""
@@ -196,8 +198,7 @@ def search_chat(prompt: str, *, model: Optional[str] = None, timeout: int = 600)
     req = request.Request(
         f"{api_base()}/responses",
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json",
-                 "Authorization": f"Bearer {api_key()}"},
+        headers={"Content-Type": "application/json", **auth_headers()},
         method="POST",
     )
     try:

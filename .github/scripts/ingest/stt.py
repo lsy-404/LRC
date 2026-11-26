@@ -285,7 +285,7 @@ def transcribe_words(audio: Path, lang: str | None = None) -> tuple[list[dict], 
     body, boundary = _multipart(fields, "file", upload_name, data)
     req = request.Request(
         f"{_llm.api_base()}/audio/transcriptions", data=body,
-        headers={"Authorization": f"Bearer {_llm.api_key()}",
+        headers={**_llm.auth_headers(),
                  "Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST")
     try:

@@ -58,7 +58,8 @@ class LLMClient:
         
         headers = {
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.api_key}"
+            "Authorization": f"Bearer {self.api_key}",
+            "User-Agent": "lrc-ingest",
         }
         
         data = json.dumps(payload).encode('utf-8')
