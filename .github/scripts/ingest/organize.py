@@ -248,14 +248,15 @@ def _words_to_tracks(audio_words: dict[str, list]) -> list[dict]:
 # ──────────────────────────────────────────────────────────────────────────────
 # LLM 分轨（仅当没有逐曲歌词时）
 # ──────────────────────────────────────────────────────────────────────────────
-ORDER_SYSTEM = """你是音乐专辑整理助手。给你投稿目录中的音频文件名列表，产出专辑轨单。
+ORDER_SYSTEM = """你是音乐专辑整理助手。输入是 JSON：{"album": 专辑名（可能为空）, "files": [投稿目录中的音频文件名]}，
+据此产出专辑轨单。
 规则：
 1. 伴奏/instrumental/无人声版本（文件名含 INST/instrumental/off vocal/伴奏/无人声 等）
    不剔除，正常保留在轨单里，并在该曲对象加 "inst": true；其余曲目不加此字段
 2. 按文件名中的曲序号排序，并重新编号为连续的 1..N
 3. title 取歌曲本身名称：去掉序号前缀与结尾句号/多余空白，保留歌名内的标点；
    "inst": true 的曲目保留文件名里的 INST/伴奏 等标记原样，不要清理掉
-4. file 必须是原文件名的逐字符原样
+4. file 必须逐字符照抄 files 数组里的某一项，不得拼入专辑名或改动任何字符
 只输出 JSON：{"tracks":[{"order":1,"title":"...","file":"...","inst":false}]}"""
 
 
@@ -265,9 +266,7 @@ def llm_order_tracks(audio_names: list[str], album_hint: str = "") -> list[dict]
     伴奏/无人声轨的 inst 标记与 title 由文件名正则强制兜底（不依赖 LLM 是否听话），
     保证「保留文件名」这条规则始终成立。
     """
-    user = "\n".join(audio_names)
-    if album_hint:
-        user = f"【专辑】{album_hint}\n{user}"
+    user = json.dumps({"album": album_hint, "files": audio_names}, ensure_ascii=False)
     resp = _llm.chat_auto(
         [{"role": "system", "content": ORDER_SYSTEM}, {"role": "user", "content": user}],
         kind="text",
