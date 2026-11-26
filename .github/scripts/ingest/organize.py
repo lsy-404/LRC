@@ -106,6 +106,42 @@ def _as_list(v: Any) -> list[str]:
     return [s] if s else []
 
 
+_PEOPLE_KEYS = ("vocal", "lyricist", "composer", "arranger", "tuning", "illustrator",
+                "mixer", "mastering", "video", "planning", "produce")
+
+
+def _person_key(name: str) -> str:
+    return re.sub(r"[\s・·.\-_/]+", "", re.sub(r"@\S+$", "", name)).casefold()
+
+
+def _identity_names(*sources: dict) -> list[str]:
+    """投稿自身给出的创作者署名（manifest/音频 tag/歌词本），用作联网结果的身份锚点。"""
+    names: list[str] = []
+    for src in sources:
+        for k, v in (src or {}).items():
+            if _KEY_ALIAS.get(k, k) not in _PEOPLE_KEYS:
+                continue
+            for name in _as_list(v):
+                if _person_key(name) and name not in names:
+                    names.append(name)
+    return names
+
+
+def _web_meta_matches(info: dict, names: list[str], source_hint: str) -> bool:
+    """同名作品很多，标题一致不算命中：检索结果须含投稿已知的创作者，或落在 tag 指明的来源上。"""
+    known = {_person_key(n) for n in names}
+    for v in (info.get("staff") or {}).values():
+        if any(_person_key(x) in known for x in _as_list(v)):
+            return True
+    hint = source_hint.casefold()
+    if hint:
+        for k in ("source", "购买", "发布"):
+            host = re.sub(r"^www\.", "", re.sub(r"^https?://([^/]+).*$", r"\1", str(info.get(k) or "").strip())).casefold()
+            if host and host in hint:
+                return True
+    return False
+
+
 def _has_cjk(s: str) -> bool:
     return any("一" <= c <= "鿿" for c in s)
 
@@ -1064,12 +1100,25 @@ def build_draft(
 
     # 联网检索专辑官方元信息（staff/购买/发布页，歌词始终只来自投稿素材），
     # 填补歌词本没印全或 OCR 没读全的字段；音频 tag 的来源线索导向正确平台
+    credits_staff = lyrics_mod.parse_staff_block(credits_text.splitlines()) if credits_text else {}
+    per_track_staff: dict[str, list] = {}
+    for t in tracks:  # 逐曲 staff：显式歌词 txt 与分轨剥离出的都算
+        for k, v in (t.get("staff") or {}).items():
+            per_track_staff.setdefault(k, [])
+            for name in v:
+                if name not in per_track_staff[k]:
+                    per_track_staff[k].append(name)
     web_meta: dict = {}
-    if tracks and web_mod.available():
+    identity = _identity_names(manifest, llm_meta, credits_staff, per_track_staff)
+    if tracks and web_mod.available() and not (identity or source_hint):
+        print("  🔍 投稿未给出创作者或来源线索，仅凭标题无法确认是同一作品，跳过联网检索", file=sys.stderr)
+    elif tracks and web_mod.available():
         titles = [s for s in (str(t.get("title", "")).strip() for t in tracks) if s]
         info = web_mod.search_album_meta(
-            album, str(manifest.get("artist") or ""), titles, source_hint=source_hint)
-        if info.get("found"):
+            album, "、".join(identity), titles, source_hint=source_hint)
+        if info.get("found") and not _web_meta_matches(info, identity, source_hint):
+            print(f"  🔍 检索结果（{info.get('source', '?')}）与投稿的创作者/来源不符，未采信", file=sys.stderr)
+        elif info.get("found"):
             raw: dict = dict(info.get("staff") or {})
             for k in ("购买", "发布"):
                 if str(info.get(k) or "").strip():
@@ -1085,14 +1134,6 @@ def build_draft(
             str(web_meta["purchase"]).strip(), Path(tempfile.mkdtemp()))
 
     # 2) meta：manifest > LLM(credits) > 逐曲 staff > 联网 staff > 现有 meta（增补时保底）
-    credits_staff = lyrics_mod.parse_staff_block(credits_text.splitlines()) if credits_text else {}
-    per_track_staff: dict[str, list] = {}
-    for t in tracks:  # 逐曲 staff：显式歌词 txt 与分轨剥离出的都算
-        for k, v in (t.get("staff") or {}).items():
-            per_track_staff.setdefault(k, [])
-            for name in v:
-                if name not in per_track_staff[k]:
-                    per_track_staff[k].append(name)
     meta = merge_meta(manifest, llm_meta, credits_staff, per_track_staff, web_meta, existing_meta or {})
     if default_lyric_maker and not meta.get("lyric_maker"):
         meta["lyric_maker"] = [default_lyric_maker]
