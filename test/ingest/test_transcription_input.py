@@ -32,7 +32,7 @@ class TranscriptionInputTests(unittest.TestCase):
 
             compatible = Path(directory) / "track.mp3"
             compatible.write_bytes(b"xx")
-            with mock.patch.object(stt, "OPENAI_MAX_BYTES", 1), \
+            with mock.patch.object(stt, "MAX_UPLOAD_BYTES", 1), \
                     mock.patch.object(stt, "_compress_for_upload", return_value=(b"x", "track.mp3")) as compress:
                 self.assertEqual(stt._audio_for_transcription(compatible), (b"x", "track.mp3"))
             compress.assert_called_once_with(compatible)
@@ -49,7 +49,7 @@ class TranscriptionInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             audio = Path(directory) / "track.flac"
             audio.write_bytes(b"original")
-            with mock.patch.object(stt, "_compress_for_upload", return_value=(b"x" * (stt.OPENAI_MAX_BYTES + 1), "track.mp3")):
+            with mock.patch.object(stt, "_compress_for_upload", return_value=(b"x" * (stt.MAX_UPLOAD_BYTES + 1), "track.mp3")):
                 with self.assertRaises(stt._llm.LLMError):
                     stt._audio_for_transcription(audio)
 

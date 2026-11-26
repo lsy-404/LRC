@@ -26,7 +26,7 @@ class LLMClient:
         """初始化LLM客户端
         
         Args:
-            api_base: API端点地址（如 https://api.openai.com/v1）
+            api_base: LLM 网关端点地址（如 https://llm.leisiyu.dev/v1）
             api_key: API密钥
             model: 模型名称
             timeout: 请求超时时间（秒）
@@ -292,8 +292,8 @@ def create_llm_client_from_config(config: dict) -> Optional[LLMClient]:
         return None
     
     # 从环境变量读取API端点（优先级高于配置文件）
-    api_base = os.environ.get("LLM_API_BASE") or config.get("api_base", "https://api.openai.com/v1")
-    model = os.environ.get("LLM_MODEL") or config.get("model", "gpt-4o-mini")
+    api_base = os.environ.get("LLM_API_BASE") or config.get("api_base")
+    model = os.environ.get("LLM_MODEL") or config.get("model", "gpt-5-mini")
     
     return LLMClient(
         api_base=api_base,

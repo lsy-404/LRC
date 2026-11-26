@@ -28,7 +28,7 @@ ALBUM_PROMPT = """请联网搜索专辑《{album}》{artist_hint}的官方发布
 
 
 def available() -> bool:
-    return _llm.api_base() == _llm.OPENAI_API_BASE and bool(_llm._env("LLM_API_KEY"))
+    return _llm.configured()
 
 
 def download_cover(page_url: str, dest_dir: Path) -> Path | None:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""ingest/stt.py — 音频 → 词级时间戳（OpenAI 云端 whisper-1）。
+"""ingest/stt.py — 音频 → 词级时间戳（经 LLM 网关调用 whisper-1）。
 
-本地 whisperx(small int8, CPU) 已换为云端 whisper-1（large-v2 级识别质量）：
+云端 whisper-1（large-v2 级识别质量）：
 - 词级时间戳：response_format=verbose_json + timestamp_granularities word+segment
 - 多首可并发，STT 墙钟 13-15 分钟 → 约 2-3 分钟；不再需要 torch/HF 模型下载
 - 兼容且不超过 25 MB 的原文件原样直送；FLAC、其他不兼容格式或超限文件才在
@@ -28,8 +28,8 @@ else:
     from . import _llm
 
 AUDIO_EXTS = {".wav", ".mp3", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".webm", ".wma", ".mp4", ".mpeg", ".mpga"}
-OPENAI_DIRECT_EXTS = {".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".wav", ".webm"}
-OPENAI_MAX_BYTES = 25_000_000
+DIRECT_EXTS = {".mp3", ".mp4", ".mpeg", ".mpga", ".m4a", ".wav", ".webm"}
+MAX_UPLOAD_BYTES = 25_000_000
 
 MACHINE_NOTE = "机器转写，待人工校对"
 
@@ -236,11 +236,11 @@ def _audio_for_transcription(audio: Path) -> tuple[bytes, str]:
     """仅将不兼容或超过接口上限的原文件交给 ffmpeg。"""
     with audio.open("rb") as source:
         flac = source.read(4) == b"fLaC"
-    if not flac and audio.suffix.lower() in OPENAI_DIRECT_EXTS and audio.stat().st_size <= OPENAI_MAX_BYTES:
+    if not flac and audio.suffix.lower() in DIRECT_EXTS and audio.stat().st_size <= MAX_UPLOAD_BYTES:
         return audio.read_bytes(), audio.name
     data, name = _compress_for_upload(audio)
-    if len(data) > OPENAI_MAX_BYTES:
-        raise _llm.LLMError(f"转码后仍超过 OpenAI 25 MB 上限: {audio.name}")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise _llm.LLMError(f"转码后仍超过转写接口 25 MB 上限: {audio.name}")
     return data, name
 
 
@@ -275,7 +275,7 @@ def transcribe_words(audio: Path, lang: str | None = None) -> tuple[list[dict], 
     """转写单个音频，返回 (词流、语言代码、清理审计)。失败抛 LLMError。
     """
     fields: dict = {
-        "model": "whisper-1",
+        "model": _llm.stt_model(),
         "response_format": "verbose_json",
         "timestamp_granularities[]": ["word", "segment"],
     }
@@ -284,7 +284,7 @@ def transcribe_words(audio: Path, lang: str | None = None) -> tuple[list[dict], 
     data, upload_name = _audio_for_transcription(audio)
     body, boundary = _multipart(fields, "file", upload_name, data)
     req = request.Request(
-        f"{_llm.OPENAI_API_BASE}/audio/transcriptions", data=body,
+        f"{_llm.api_base()}/audio/transcriptions", data=body,
         headers={"Authorization": f"Bearer {_llm.api_key()}",
                  "Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST")
@@ -307,7 +307,7 @@ def transcribe_words(audio: Path, lang: str | None = None) -> tuple[list[dict], 
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="音频词级转写（OpenAI whisper-1）")
+    ap = argparse.ArgumentParser(description="音频词级转写（LLM 网关 whisper-1）")
     ap.add_argument("audios", nargs="*", help="音频文件路径")
     ap.add_argument("--dir", help="转写该目录下所有音频")
     ap.add_argument("--lang", help="强制语言代码（如 zh/ja）")
