@@ -294,7 +294,10 @@ def create_llm_client_from_config(config: dict) -> Optional[LLMClient]:
     
     # 从环境变量读取API端点（优先级高于配置文件）
     api_base = os.environ.get("LLM_API_BASE") or config.get("api_base")
-    model = os.environ.get("LLM_MODEL") or config.get("model", "gpt-5-mini")
+    model = os.environ.get("LLM_MODEL") or config.get("model")
+    if not model:
+        from ingest._llm import latest_luna
+        model = latest_luna(api_base, api_key)
     
     return LLMClient(
         api_base=api_base,

@@ -226,8 +226,8 @@ enabled = true
 # API端点：LLM 网关（OpenAI 兼容），环境变量 LLM_API_BASE 优先
 api_base = "https://llm.leisiyu.dev/v1"
 
-# 模型名称
-model = "gpt-5-mini"
+# 模型名称：缺省取网关上版本最新的 gpt-*-luna，填写则固定
+# model = ""
 
 # API密钥（实际使用时从环境变量 LLM_API_KEY 读取）
 # api_key = ""  # 不要在配置文件中存储密钥
