@@ -5,7 +5,7 @@
     LLM_API_KEY    必填，网关 API 密钥
     LLM_API_BASE   必填，网关 OpenAI 兼容端点（如 https://llm.leisiyu.dev/v1）
     LLM_MODEL      文本任务模型（校对/编排），缺省 gpt-5-mini
-    OCR_MODEL      视觉任务模型（OCR），缺省 gpt-5.6-luna
+    OCR_MODEL      视觉任务模型（OCR），缺省取网关上版本最新的 gpt-*-luna
     STT_MODEL      音频转写模型，缺省 whisper-1
 
 仅依赖标准库 urllib，与项目现有脚本保持零额外依赖。
@@ -16,6 +16,7 @@ import base64
 import json
 import mimetypes
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -25,8 +26,9 @@ from urllib.error import HTTPError, URLError
 
 TEXT_MODEL = "gpt-5-mini"
 # 歌词本直接看图分轨：多模态、长上下文可一次带整本、支持 structured outputs
-VISION_MODEL = "gpt-5.6-luna"
+VISION_FAMILY = re.compile(r"gpt-(\d+(?:\.\d+)*)-luna")
 STT_MODEL = "whisper-1"
+_vision_model: Optional[str] = None
 
 
 class LLMError(RuntimeError):
@@ -60,7 +62,24 @@ def text_model() -> str:
 
 
 def vision_model() -> str:
-    return _env("OCR_MODEL", VISION_MODEL)
+    global _vision_model
+    pinned = _env("OCR_MODEL")
+    if pinned:
+        return pinned
+    if _vision_model is None:
+        req = request.Request(f"{api_base()}/models",
+                              headers={"Authorization": f"Bearer {api_key()}"})
+        try:
+            with request.urlopen(req, timeout=30) as resp:
+                ids = [m.get("id", "") for m in json.loads(resp.read().decode("utf-8")).get("data") or []]
+        except (HTTPError, URLError, ValueError) as e:
+            raise LLMError(f"读取网关模型列表失败：{e}") from e
+        versions = [(tuple(int(x) for x in m.group(1).split(".")), name)
+                    for name in ids if (m := VISION_FAMILY.fullmatch(name))]
+        if not versions:
+            raise LLMError("网关模型列表里没有可用的 gpt-*-luna")
+        _vision_model = max(versions)[1]
+    return _vision_model
 
 
 def stt_model() -> str:
