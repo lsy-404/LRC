@@ -1,6 +1,6 @@
 ---
 title: "单曲"
-description: "《单曲》专辑歌词：收录6首曲目，可在线浏览曲目并下载 LRC 歌词。"
+description: "《单曲》专辑歌词：收录7首曲目，可在线浏览曲目并下载 LRC 歌词。"
 order: -19700101
 category:
   - "未知出品方"
@@ -19,6 +19,7 @@ tag:
 
 ## 曲目列表
 
+- [帮帮我，怪盗小姐！](https://cdn.jsdelivr.net/gh/lsy-404/LRC@main/res/%E5%8D%95%E6%9B%B2/%E5%B8%AE%E5%B8%AE%E6%88%91%EF%BC%8C%E6%80%AA%E7%9B%97%E5%B0%8F%E5%A7%90%EF%BC%81.lrc)（[逐字歌词](https://cdn.jsdelivr.net/gh/lsy-404/LRC@main/res/%E5%8D%95%E6%9B%B2/%E5%B8%AE%E5%B8%AE%E6%88%91%EF%BC%8C%E6%80%AA%E7%9B%97%E5%B0%8F%E5%A7%90%EF%BC%81.elrc)）
 - [极星流浪夜(星尘永夜)](https://cdn.jsdelivr.net/gh/lsy-404/LRC@main/res/%E5%8D%95%E6%9B%B2/%E6%9E%81%E6%98%9F%E6%B5%81%E6%B5%AA%E5%A4%9C%28%E6%98%9F%E5%B0%98%E6%B0%B8%E5%A4%9C%29.lrc)
 - [浅滩](https://cdn.jsdelivr.net/gh/lsy-404/LRC@main/res/%E5%8D%95%E6%9B%B2/%E6%B5%85%E6%BB%A9.lrc)
 - [深红](https://cdn.jsdelivr.net/gh/lsy-404/LRC@main/res/%E5%8D%95%E6%9B%B2/%E6%B7%B1%E7%BA%A2.lrc)
